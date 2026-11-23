@@ -1,46 +1,539 @@
 <p align="center">
-  <img src="frontend/assets/images/recruitiq-logo-light.png" alt="RecruitIQ" width="480" />
+  <img src="frontend/assets/images/recruitiq-logo-light.png" alt="RecruitIQ" width="420" />
 </p>
 
-Intelligent recruitment, built for decisions that matter.
+<h1 align="center">RecruitIQ</h1>
 
-RecruitIQ is a full-stack AI recruitment platform that helps organizations move from résumé overload to clear, evidence-based hiring. Employers post roles, review applicants, and receive ranked shortlists powered by real language-model analysis — while candidates apply through a dedicated portal with transparent progress at every stage.
+<p align="center"><strong>Intelligent recruitment, built for decisions that matter.</strong></p>
 
-What RecruitIQ Does
+<p align="center">
+  An AI-assisted recruitment platform for managing vacancies, applications, candidate documents, evidence-based assessments, and hiring workflows.
+</p>
 
-RecruitIQ connects three audiences — employers, applicants, and platform administrators — in a single cohesive workflow. Jobs are defined with structured requirements: skills, experience, education, and certifications. Applicants submit cover letters and supporting documents; the system extracts readable content from PDFs and Word files, then evaluates each application against the role using Ollama-hosted models for scoring, narrative summaries, and hire/no-hire recommendations.
+---
 
-The result is not a generic filter. Each candidate receives an individual assessment: overall match percentage, skill alignment, experience and education fit, documented strengths, identified gaps, and a ranked position relative to peers for the same opening.
+## Table of contents
 
-Core Capabilities
+- [1. Overview](#1-overview)
+- [2. Key capabilities](#2-key-capabilities)
+- [3. User roles](#3-user-roles)
+- [4. System architecture](#4-system-architecture)
+- [5. Recruitment workflow](#5-recruitment-workflow)
+- [6. AI candidate analysis](#6-ai-candidate-analysis)
+- [7. Conceptual data model](#7-conceptual-data-model)
+- [8. Application structure](#8-application-structure)
+- [9. Local development setup](#9-local-development-setup)
+- [10. Environment configuration](#10-environment-configuration)
+- [11. API overview](#11-api-overview)
+- [12. Deployment overview](#12-deployment-overview)
+- [13. Security and responsible AI](#13-security-and-responsible-ai)
+- [14. Troubleshooting](#14-troubleshooting)
+- [15. Documentation verification notes](#15-documentation-verification-notes)
+- [16. License](#16-license)
 
-For employers: job creation and lifecycle management, applicant pipeline with stage tracking, one-click AI ranking across all applications for a role, per-candidate deep analysis with skills breakdown and written summary, plus shortlist, reports, and activity views.
+## 1. Overview
 
-For applicants: browse and apply to open positions, upload résumés, transcripts, and certificates, track application status through the hiring pipeline, and view AI screening outcomes where applicable.
+RecruitIQ is a full-stack AI recruitment platform designed to help organizations move from résumé overload to clearer, more consistent, evidence-informed hiring decisions.
 
-For administrators: platform-wide visibility into users, jobs, and analytics, with oversight of recruitment activity across the system.
+The platform brings employers, applicants, and administrators together in a single recruitment environment. Employers can publish job opportunities, review applications, assess candidates, and manage hiring stages. Applicants can discover vacancies, submit applications and supporting documents, and follow their application progress. Administrators oversee platform activity and user management.
 
-AI Analysis
+RecruitIQ uses document-processing and language-model services to help analyze candidate submissions against job requirements. AI-generated assessments are intended to support human decision-making, not replace it.
 
-RecruitIQ’s analysis layer is Ollama-driven and document-aware. Before any model runs, the platform parses applicant uploads and assembles a complete application context — cover letter plus extracted document text. The model then produces structured output: scores, matched and missing skills, experience and education assessment, strengths, weaknesses, and a recommendation aligned to the evidence in the submission.
+### The problem RecruitIQ addresses
 
-Analysis runs per application, not as a batch template. Rankings reflect genuine differentiation between candidates based on what they actually submitted.
+Recruitment teams may receive many applications in different formats. Manually reviewing each document and comparing candidates against role requirements can be time-consuming and inconsistent.
 
-Architecture
+RecruitIQ aims to help by:
 
-Frontend — HTML, CSS, JavaScript: role-based portals with a shared design system.
-Backend — Node.js, Express: REST API with JWT authentication.
-Database — Supabase (PostgreSQL): profiles, jobs, applications, AI analyses.
-Storage — Supabase Storage: résumés and applicant documents.
-AI — Ollama: cloud-hosted inference with configurable models.
-Deployment — Vercel for the application, Google Cloud for AI inference.
+- Organizing vacancies and applications in one platform.
+- Extracting readable information from submitted candidate documents.
+- Comparing candidate evidence with defined job requirements.
+- Presenting structured analysis and comparative rankings.
+- Supporting a traceable hiring workflow from application to decision.
 
-The API serves the frontend, orchestrates auth, persists hiring data, and coordinates document extraction and model inference. Employer-scoped queries ensure jobs and applicants remain tied to the account that owns them.
+## 2. Key capabilities
 
-Design Philosophy
+### Employer capabilities
 
-RecruitIQ is built around clarity and accountability in hiring. Requirements are explicit. Scores cite application content. The interface separates public marketing, authenticated portals, and employer tooling without conflating roles. The platform is intended to feel professional, fast, and trustworthy — the kind of system a hiring team can rely on daily.
+- Create and manage job postings.
+- Define role requirements such as skills, experience, education, and certifications.
+- View applications submitted for employer-owned vacancies.
+- Review candidate profiles and supporting documents.
+- Run AI-assisted candidate analysis and ranking.
+- Review candidate strengths, gaps, and requirement matches.
+- Manage shortlists and hiring stages.
+- Access recruitment reports and relevant activity views.
 
-License
+### Applicant capabilities
+
+- Register and maintain an applicant profile.
+- Browse available job opportunities.
+- Submit applications and supporting information.
+- Upload résumés and other requested documents.
+- Track application progress and status.
+- Review relevant feedback or screening information made available by the platform.
+
+### Administrator capabilities
+
+- View and manage platform users.
+- Monitor jobs and application activity.
+- Access administrative dashboards and analytics.
+- Support platform governance and operational oversight.
+
+The exact permissions available to each role are determined by the application's authorization rules.
+
+## 3. User roles
+
+RecruitIQ is organized around three principal user groups.
+
+| Role | Main purpose | Typical activities |
+|---|---|---|
+| Applicant | Find and apply for opportunities | Manage profile, browse jobs, apply, upload documents, track progress |
+| Employer | Recruit for vacancies | Create jobs, review applicants, analyze candidates, shortlist, manage hiring |
+| Administrator | Oversee the platform | Manage users, monitor platform activity, review analytics |
+
+### Role-based access concept
+
+```mermaid
+flowchart TD
+    A[User visits RecruitIQ] --> B[Authentication]
+    B --> C{Identify user role}
+    C -->|Applicant| D[Applicant portal]
+    C -->|Employer| E[Employer portal]
+    C -->|Administrator| F[Admin portal]
+    D --> G[Profile, jobs and applications]
+    E --> H[Jobs, candidates and hiring workflow]
+    F --> I[Users, oversight and analytics]
+```
+
+## 4. System architecture
+
+RecruitIQ is structured as a web application with a frontend, API/backend, database and file storage, plus AI and document-processing services.
+
+```mermaid
+flowchart TB
+    U[Applicants, Employers and Administrators]
+    subgraph APP[RecruitIQ application]
+      FE[Web client]
+      API[Node.js / Express API]
+      AUTH[Authentication and authorization]
+      HIRE[Recruitment and application services]
+      DOC[Document processing pipeline]
+      AI[AI analysis orchestration]
+    end
+    DB[(Supabase PostgreSQL)]
+    STORE[(Supabase Storage)]
+    MODEL[Ollama / language model service]
+    HOST[Hosting and deployment platform]
+
+    U --> FE
+    FE --> API
+    API --> AUTH
+    API --> HIRE
+    HIRE --> DB
+    API --> DOC
+    DOC --> STORE
+    DOC --> AI
+    AI --> MODEL
+    AI --> DB
+    FE -. deployed through .-> HOST
+    API -. deployment depends on configuration .-> HOST
+```
+
+### Main architectural components
+
+| Component | Responsibility |
+|---|---|
+| Web client | User interface and role-specific portals |
+| Node.js / Express API | Application endpoints, business logic, and service orchestration |
+| Authentication | Sign-in, identity resolution, and access control |
+| Supabase PostgreSQL | Persistent application and recruitment data |
+| Supabase Storage | Résumés and other uploaded candidate documents |
+| Document pipeline | Reads and extracts usable content from supported files |
+| AI services | Assists with requirement matching, candidate assessment, and ranking |
+| Hosting | Publishes the client and API according to deployment configuration |
+
+**Technology note:** The repository documentation and project configuration should be treated as the source of truth for exact versions, service boundaries, and deployment settings.
+
+## 5. Recruitment workflow
+
+The following diagram illustrates the intended end-to-end recruitment process.
+
+```mermaid
+flowchart TD
+    A[Employer creates a vacancy] --> B[Define role requirements]
+    B --> C[Publish job]
+    C --> D[Applicant discovers vacancy]
+    D --> E[Applicant submits application]
+    E --> F[Upload résumé and supporting documents]
+    F --> G[Application stored]
+    G --> H[Document extraction and preparation]
+    H --> I[AI-assisted assessment]
+    I --> J[Employer reviews evidence and assessment]
+    J --> K{Hiring decision}
+    K -->|Progress candidate| L[Shortlist or interview]
+    K -->|Do not progress| M[Update application outcome]
+    L --> N[Further evaluation]
+    N --> O[Final hiring decision]
+    M --> P[Applicant status updated]
+    O --> P
+```
+
+### Application lifecycle
+
+The labels and transitions below are conceptual. Confirm the exact status values in the application code and database before treating them as exhaustive.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Submitted
+    Submitted --> UnderReview
+    UnderReview --> AIAnalysis
+    AIAnalysis --> Shortlisted
+    AIAnalysis --> Rejected
+    Shortlisted --> Interview
+    Interview --> Offered
+    Interview --> Rejected
+    Offered --> Hired
+    Offered --> Rejected
+    Submitted --> Withdrawn
+    UnderReview --> Withdrawn
+    Shortlisted --> Withdrawn
+```
+
+Employers should review candidate evidence and use appropriate human judgment before making hiring decisions.
+
+## 6. AI candidate analysis
+
+RecruitIQ's AI-assisted analysis is designed to help compare the information in an application with the requirements of a vacancy.
+
+A typical analysis flow is:
+
+1. Retrieve the relevant job requirements and application.
+2. Identify the applicant's submitted documents.
+3. Extract readable text from supported documents.
+4. Assemble the application context for analysis.
+5. Evaluate evidence against job requirements.
+6. Produce structured assessment information.
+7. Store or make the assessment available to the authorized recruitment workflow.
+8. Present the results for human review.
+
+### AI analysis sequence
+
+```mermaid
+sequenceDiagram
+    actor Employer
+    participant UI as RecruitIQ client
+    participant API as Backend API
+    participant DB as Supabase
+    participant DOC as Document pipeline
+    participant AI as AI service
+
+    Employer->>UI: Request candidate analysis
+    UI->>API: Submit authorized analysis request
+    API->>DB: Retrieve job and application data
+    DB-->>API: Return available records
+    API->>DOC: Prepare submitted documents
+    DOC-->>API: Return extracted text and metadata
+    API->>AI: Analyze application against job criteria
+    AI-->>API: Return structured assessment
+    API->>DB: Persist analysis where configured
+    API-->>UI: Return analysis result
+    UI-->>Employer: Display evidence and assessment
+```
+
+### Potential assessment dimensions
+
+Depending on the configured analysis implementation, outputs may include:
+
+- Overall match score or percentage.
+- Matched and missing skills.
+- Experience alignment.
+- Education and certification alignment.
+- Evidence-backed strengths.
+- Potential gaps or areas requiring clarification.
+- Written candidate summary.
+- Comparative ranking for a vacancy.
+
+AI output should be checked against the original application. A model may misunderstand a document, overlook relevant experience, or produce an inaccurate inference. Protected characteristics and unrelated personal information should not be used as hiring criteria.
+
+## 7. Conceptual data model
+
+The following is a high-level conceptual view of the principal recruitment records. It is not a substitute for the actual Supabase schema.
+
+```mermaid
+erDiagram
+    PROFILES ||--o{ JOBS : creates
+    PROFILES ||--o{ APPLICATIONS : submits
+    JOBS ||--o{ APPLICATIONS : receives
+    APPLICATIONS ||--o{ APPLICATION_DOCUMENTS : includes
+    APPLICATIONS ||--o{ AI_ANALYSES : has
+
+    PROFILES {
+      uuid id
+      string role
+      string name
+    }
+    JOBS {
+      uuid id
+      uuid employer_id
+      string title
+      string status
+    }
+    APPLICATIONS {
+      uuid id
+      uuid job_id
+      uuid applicant_id
+      string status
+    }
+    APPLICATION_DOCUMENTS {
+      uuid id
+      uuid application_id
+      string file_path
+      string document_type
+    }
+    AI_ANALYSES {
+      uuid id
+      uuid application_id
+      string status
+      json assessment
+    }
+```
+
+### Main conceptual entities
+
+| Entity | Purpose |
+|---|---|
+| Profiles | User identity and role-related profile information |
+| Jobs | Vacancies created by employers |
+| Applications | Applicant submissions against jobs |
+| Application documents | Files associated with an application |
+| AI analyses | AI-generated assessment records and related status or results |
+
+Actual column names, relationships, constraints, indexes, and row-level security policies must be confirmed in the SQL files and live database schema.
+
+## 8. Application structure
+
+The repository contains multiple application and service areas. The outline below is a guide to the main areas; confirm the current tree with `find` or `tree` because files may change during development.
+
+```text
+RECRUITIQ/
+├── api/                 # API entry point / hosting integration
+├── backend/             # Express application, routes and services
+│   ├── lib/              # Business logic and integrations
+│   ├── middleware/       # Authentication and request middleware
+│   ├── routes/           # API route modules
+│   └── scripts/          # Operational and setup scripts
+├── client/              # Web client application
+│   └── src/
+│       ├── auth/
+│       ├── components/
+│       ├── layouts/
+│       └── pages/
+├── frontend/            # Shared/static frontend assets
+├── recruit-ai/          # Python AI service and agent modules
+├── supabase/             # SQL schema and database migrations
+├── README                # Project documentation
+├── package.json
+└── vercel.json           # Deployment configuration
+```
+
+## 9. Local development setup
+
+### Prerequisites
+
+Install and configure the tools required by the parts of the project you intend to run:
+
+- Git
+- Node.js and npm
+- Python 3, if running the Python AI service
+- Access to the configured Supabase project
+- Access to the configured Ollama or hosted inference service
+- A code editor such as Visual Studio Code
+
+Check installed versions:
+
+```bash
+git --version
+node --version
+npm --version
+python3 --version
+```
+
+### Clone the repository
+
+```bash
+git clone https://github.com/kim214/RECRUITIQ.git
+cd RECRUITIQ
+```
+
+### Install dependencies
+
+Inspect the root and service-level `package.json` files to determine the intended install commands. A typical setup may include:
+
+```bash
+npm install
+cd backend && npm install
+cd ../client && npm install
+```
+
+Do not run every install command blindly if the repository uses workspaces or a different package-manager workflow. Follow the scripts and lockfiles committed to the repository.
+
+### Configure environment variables
+
+1. Review the example environment files in the root and service folders.
+2. Create local `.env` files where required.
+3. Add the correct Supabase URL and keys, authentication secrets, AI service settings, and other required configuration.
+4. Never commit real credentials or production secrets.
+5. Start the services using the scripts defined in their respective `package.json` files.
+
+**Important:** The exact start commands and required environment variable names must be verified against the current code. See [Environment configuration](#10-environment-configuration).
+
+## 10. Environment configuration
+
+The project may require configuration for several services:
+
+| Configuration area | Purpose |
+|---|---|
+| Supabase URL and keys | Database and storage access |
+| Authentication secret or settings | Token validation and session security |
+| AI provider URL and model | Connect to the configured inference service |
+| Storage settings | Upload and document access |
+| CORS origins | Restrict which browser origins can call the API |
+| Email settings | Send notifications, if enabled |
+| Hosting environment | Runtime and deployment-specific configuration |
+
+Use the repository's `.env.example` files as the authoritative list of variable names.
+
+Example placeholder format:
+
+```dotenv
+# Illustrative placeholders only.
+# Use the exact variable names from the repository's .env.example files.
+
+SUPABASE_URL=your_supabase_project_url
+SUPABASE_ANON_KEY=your_supabase_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_server_only_service_role_key
+JWT_SECRET=replace_with_a_secure_random_secret
+OLLAMA_BASE_URL=your_ollama_service_url
+OLLAMA_MODEL=your_configured_model
+```
+
+Do not paste real secrets into documentation, source control, screenshots, or public issue trackers. Server-only keys must never be exposed to browser code.
+
+## 11. API overview
+
+The backend is organized into route modules for major platform functions. The exact route paths, HTTP methods, request schemas, and authorization requirements should be read from the current route files.
+
+Repository areas to inspect include:
+
+| Area | Likely responsibility |
+|---|---|
+| Authentication routes | Registration, login, and identity |
+| User routes | User and profile operations |
+| Job routes | Vacancy creation and retrieval |
+| Application routes | Candidate submissions and application management |
+| AI routes | Candidate analysis and ranking |
+| Hiring routes | Shortlisting and hiring workflow |
+| Upload routes | Candidate document uploads |
+
+For exact endpoint definitions, inspect the route modules under `backend/routes/` and the API entry point. Do not assume that this overview lists every endpoint.
+
+## 12. Deployment overview
+
+The repository includes deployment configuration and documentation for hosting the application and AI services. The actual deployment topology depends on the active environment variables and hosting configuration.
+
+```mermaid
+flowchart TB
+    Browser[User browser]
+    Vercel[Web hosting / Vercel]
+    API[RecruitIQ API]
+    Supabase[(Supabase database and storage)]
+    AIHost[AI inference host]
+    Ollama[Ollama model runtime]
+
+    Browser --> Vercel
+    Vercel --> API
+    API --> Supabase
+    API --> AIHost
+    AIHost --> Ollama
+```
+
+### Deployment checklist
+
+- Configure production environment variables in the hosting provider.
+- Confirm allowed CORS origins.
+- Confirm Supabase database schema and row-level security policies.
+- Confirm storage buckets and access policies.
+- Confirm the AI service is reachable from the backend.
+- Configure model availability and resource limits.
+- Verify upload size and file-type restrictions.
+- Test authentication and role-based access.
+- Test the full application and analysis workflow after deployment.
+- Review logs and monitoring for failures.
+
+Relevant repository documentation may include `VERCEL.md`, `OLLAMA_GCP.md`, `AI_SETUP.md`, `SUPABASE.md`, and `SETUP.md`. Review these files for environment-specific deployment instructions.
+
+## 13. Security and responsible AI
+
+Recruitment platforms process personal information and documents. Protecting that information is essential.
+
+### Security practices
+
+- Keep secrets in environment variables or an approved secrets manager.
+- Do not expose service-role keys or private tokens to the frontend.
+- Enforce authentication and authorization on the server.
+- Scope employer access to the appropriate jobs and applications.
+- Apply database row-level security where configured.
+- Validate and restrict uploaded file types and sizes.
+- Protect document access and storage paths.
+- Apply rate limits and input validation to sensitive endpoints.
+- Avoid logging passwords, tokens, or unnecessary personal data.
+- Keep dependencies and runtime environments updated.
+
+### Responsible use of AI
+
+- Treat AI assessments as decision-support information, not final hiring decisions.
+- Keep a human reviewer responsible for hiring outcomes.
+- Review source documents when an assessment seems incomplete or incorrect.
+- Use job-related, consistently applied criteria.
+- Avoid inferring protected characteristics or unrelated personal attributes.
+- Provide appropriate transparency about AI-assisted screening.
+- Follow applicable privacy, employment, and data-protection requirements.
+
+## 14. Troubleshooting
+
+| Issue | Checks |
+|---|---|
+| Cannot sign in | Confirm credentials, authentication configuration, and API availability |
+| API request fails | Check backend logs, environment variables, and CORS configuration |
+| Database connection fails | Verify Supabase URL, keys, network access, and schema |
+| Document upload fails | Check storage bucket, policies, file size, and file type |
+| Document text is missing | Confirm supported format and document extraction logs |
+| AI analysis fails | Check AI service availability, model configuration, timeouts, and backend logs |
+| Candidate results appear incomplete | Check application data, extracted document text, analysis status, and evidence |
+| Deployment fails | Review hosting build logs, runtime settings, and required environment variables |
+
+For diagnosis, inspect the relevant service logs and the corresponding backend modules before changing production settings.
+
+## 15. Documentation verification notes
+
+This README provides a consolidated project guide and conceptual diagrams. Some details are intentionally described at a high level because they must be checked against the live repository before being treated as exact implementation facts.
+
+Before publishing a release, verify:
+
+- Actual package scripts and supported Node.js/Python versions.
+- Exact environment variable names in `.env.example` files.
+- Actual API endpoints and request/response schemas.
+- Actual database tables, columns, foreign keys, and row-level security policies.
+- Actual application status values and allowed transitions.
+- Supported document formats and upload constraints.
+- AI provider, model names, and deployment topology.
+- Current deployment commands and hosting configuration.
+
+The Mermaid diagrams are explanatory architecture and workflow views. Update them whenever the implementation changes.
+
+## 16. License
 
 Proprietary. All rights reserved.
+
+Unless explicitly authorized by the project owner, copying, redistribution, or commercial use of this software is not permitted.
