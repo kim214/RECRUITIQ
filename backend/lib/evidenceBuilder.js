@@ -13,8 +13,11 @@ function findSnippet(text, value, window = 90) {
   const hay = String(text || '');
   const needle = normalizeValue(value);
   if (!hay || needle.length < 2) return null;
-  const idx = hay.toLowerCase().indexOf(needle.toLowerCase());
-  if (idx === -1) return null;
+  // Whole-word match, so "LAN" does not match inside "Languages" or "Java" inside "JavaScript".
+  const escaped = needle.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hit = new RegExp(`(^|[^a-z0-9+#])(${escaped})(?=$|[^a-z0-9+#])`, 'i').exec(hay.toLowerCase());
+  if (!hit) return null;
+  const idx = hit.index + hit[1].length;
   const start = Math.max(0, idx - 40);
   const end = Math.min(hay.length, idx + needle.length + window);
   let snippet = hay.slice(start, end).replace(/\s+/g, ' ').trim();

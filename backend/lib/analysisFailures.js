@@ -140,6 +140,8 @@ function narrativeFromMatches(application, breakdown, docMeta) {
 }
 
 function isFastAnalysis() {
+  // Simulated AI is instant, so always run the full pipeline (supporting docs + written summary).
+  if (['demo', 'simulated', 'sim', 'mock'].includes(String(process.env.LLM_PROVIDER || '').trim().toLowerCase())) return false;
   const raw = String(process.env.ANALYSIS_FAST || '1').trim().toLowerCase();
   return raw !== '0' && raw !== 'false' && raw !== 'off';
 }

@@ -20,7 +20,7 @@ function configuredModels() {
 function chatModel(analysis, cfg = configuredModels()) {
   const raw = analysis?.model_version || analysis?.model;
   if (!raw) return cfg.model;
-  return String(raw).replace(/^ollama:/, '');
+  return String(raw).replace(/^(ollama|demo):/, '');
 }
 
 function embeddingModelUsed(application, cfg = configuredModels()) {

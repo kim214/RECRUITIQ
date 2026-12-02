@@ -3,7 +3,7 @@
  * Browser-safe. Does not include host, API keys, or raw errors.
  */
 
-const { healthCheck, publicHealth } = require('./ai/ollamaProvider');
+const aiService = require('./ai/aiService');
 const { checkOcrHealth, isRemoteOcrConfigured } = require('./ocrService');
 
 function publicOcr(ocr) {
@@ -27,7 +27,7 @@ function publicEmbeddings(ollama) {
 }
 
 function publicVmStatus(ollama, ocr) {
-  const llm = publicHealth(ollama || {});
+  const llm = aiService.publicHealth(ollama || {});
   const embeddings = publicEmbeddings(ollama);
   const ocrPublic = publicOcr(ocr);
   return {
@@ -39,12 +39,13 @@ function publicVmStatus(ollama, ocr) {
       embeddings: Boolean(embeddings.available),
       ocr: Boolean(ocrPublic.available),
     },
-    mode: 'ollama-only',
+    simulated: llm.mode === 'simulated',
+    mode: llm.mode || 'ollama-only',
   };
 }
 
 async function checkVmIntegrations() {
-  const ollama = await healthCheck();
+  const ollama = await aiService.healthCheck();
   const ocr = await checkOcrHealth();
   return publicVmStatus(ollama, ocr);
 }

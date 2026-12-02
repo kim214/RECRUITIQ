@@ -5,7 +5,7 @@
  */
 
 const crypto = require('crypto');
-const { skillMentioned, normalizeSkill } = require('./candidateAnalyzer');
+const { skillMentioned, normalizeSkill, parseEducationLevel, parseRequiredEducationLevel } = require('./candidateAnalyzer');
 const { locateClaim } = require('./evidenceBuilder');
 const { cosineSimilarity } = require('./embeddingService');
 const { jobFingerprint } = require('./jobRequirementAnalyzer');
@@ -106,7 +106,65 @@ function semanticHit(requirement, jobCache, candidateCache) {
   return { score: best, peer };
 }
 
-function classifyRequirement(req, { text, lists, sections, evidenceItems, jobCache, candidateCache, unclear }) {
+const MONTH_INDEX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+
+function parseYearMonth(raw, { end = false } = {}) {
+  const text = String(raw || '').toLowerCase().trim();
+  if (!text) return null;
+  const now = new Date();
+  if (/present|current|now|date/.test(text)) return now.getFullYear() + now.getMonth() / 12;
+  const year = Number((text.match(/\b(19|20)\d{2}\b/) || [])[0]);
+  if (!year) return null;
+  const month = MONTH_INDEX[(text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/) || [])[1]];
+  return year + (month != null ? month / 12 : (end ? 11 / 12 : 0));
+}
+
+/** Years of work from dated experience rows; falls back to an explicit "N years" statement. */
+function candidateExperienceYears(profile, text) {
+  let total = 0;
+  for (const row of profile?.experience || []) {
+    const start = parseYearMonth(row.start_date);
+    const end = parseYearMonth(row.end_date, { end: true });
+    if (start != null && end != null && end >= start) total += Math.min(end - start, 40);
+  }
+  if (total > 0) return Math.round(total * 10) / 10;
+  const explicit = String(text || '').match(/(\d+)\+?\s*(?:years?|yrs?)(?:\s+of)?\s+(?:experience|exp|working|professional)/i);
+  return explicit ? Number(explicit[1]) : null;
+}
+
+/** Structured check for "N+ years" experience and degree-level education requirements. */
+function structuredCheck(req, profile, lists, text) {
+  if (req.category === 'experience') {
+    const want = Number((String(req.requirement).match(/(\d+)\s*\+?\s*(?:years?|yrs?)/i) || [])[1]);
+    if (!want) return null;
+    const years = candidateExperienceYears(profile, text);
+    if (years == null || years <= 0) return null;
+    const label = `About ${years} year(s) of dated work history in the documents`;
+    if (years >= want) return { status: 'MATCH', evidence: label };
+    return { status: 'PARTIAL_MATCH', evidence: `${label} (requirement: ${want}+)` };
+  }
+  if (req.category === 'education') {
+    const wantLevel = parseRequiredEducationLevel(req.requirement);
+    if (!wantLevel) return null;
+    const quals = lists.education || [];
+    let best = null;
+    for (const q of quals) {
+      const level = parseEducationLevel(q);
+      if (level && (!best || level > best.level)) best = { level, q };
+    }
+    if (!best) return null;
+    const field = (String(req.requirement).match(/\b(?:in|of)\s+([a-z][a-z &]+)$/i) || [])[1];
+    const fieldWords = field ? field.toLowerCase().split(/\s+/).filter((w) => w.length > 3) : [];
+    const fieldOk = !fieldWords.length || quals.some((q) => fieldWords.every((w) => String(q).toLowerCase().includes(w)));
+    if (best.level >= wantLevel && fieldOk) return { status: 'MATCH', evidence: best.q };
+    if (best.level >= wantLevel || fieldOk) return { status: 'PARTIAL_MATCH', evidence: best.q, authoritative: true };
+    // Highest stated qualification is below the requirement: keyword hits elsewhere must not override it.
+    return { status: 'NOT_FOUND', evidence: null, authoritative: true };
+  }
+  return null;
+}
+
+function classifyRequirement(req, { text, lists, sections, evidenceItems, jobCache, candidateCache, unclear, profile }) {
   if (unclear) {
     return {
       ...req,
@@ -126,12 +184,18 @@ function classifyRequirement(req, { text, lists, sections, evidenceItems, jobCac
   const keyword = text ? skillMentioned(req.requirement, text) : 'missing';
   const semantic = semanticHit(req.requirement, jobCache, candidateCache);
 
+  const structured = structuredCheck(req, profile, lists, text);
+
   let status = 'NOT_FOUND';
   if (listed || keyword === 'matched' || located || evidenceHit) status = 'MATCH';
   else if (keyword === 'partial' || (semantic && semantic.score >= SEMANTIC_PARTIAL)) status = 'PARTIAL_MATCH';
   if (status === 'PARTIAL_MATCH' && semantic && semantic.score >= SEMANTIC_MATCH && listed) status = 'MATCH';
+  if (structured && (structured.authoritative || status === 'NOT_FOUND' || (status === 'PARTIAL_MATCH' && structured.status === 'MATCH'))) {
+    status = structured.status;
+  }
 
-  const evidence = located?.evidence
+  const evidence = (structured && status === structured.status && !located ? structured.evidence : null)
+    || located?.evidence
     || evidenceHit?.evidence
     || (listed ? `Listed in structured candidate profile: ${req.requirement}` : null)
     || (semantic && status === 'PARTIAL_MATCH' ? `Semantic similarity to "${semantic.peer}" (${Math.round(semantic.score * 100)}%)` : null);
@@ -178,6 +242,7 @@ function buildRequirementMatches(job, application, { sections = [], docMeta = {}
     jobCache,
     candidateCache,
     unclear,
+    profile: application?.candidateProfile || application?.candidate_profile || {},
   }));
 
   const required = items.filter((i) => i.priority === 'REQUIRED');

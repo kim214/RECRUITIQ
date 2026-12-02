@@ -11,8 +11,7 @@ async function start() {
     console.log(`RecruitIQ API running at http://localhost:${PORT}`);
     console.log(`Open app: http://localhost:${PORT}/frontend/home/index.html`);
     kick();
-    const { warmupModels } = require('./lib/ai/ollamaProvider');
-    warmupModels();
+    require('./lib/ai/aiService').warmupModels();
   });
 }
 

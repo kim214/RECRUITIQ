@@ -1,24 +1,45 @@
 /**
- * RecruitIQ AI service — Ollama only for now.
+ * RecruitIQ AI service — picks the provider from LLM_PROVIDER on every call.
+ *   ollama (default) → real models on the Ollama server (GCP VM or local)
+ *   demo             → simulated AI: coded extraction + hashed embeddings, no server
  * Call this from the backend. Do not import from client code.
  */
 
 const ollama = require('./ollamaProvider');
+const demo = require('./demoProvider');
+
+function providerName() {
+  const raw = String(process.env.LLM_PROVIDER || 'ollama').trim().toLowerCase();
+  return ['demo', 'simulated', 'sim', 'mock'].includes(raw) ? 'demo' : raw;
+}
+
+function active() {
+  return providerName() === 'demo' ? demo : ollama;
+}
+
+function isSimulated() {
+  return providerName() === 'demo';
+}
 
 function isConfigured() {
-  return (process.env.LLM_PROVIDER || 'ollama').toLowerCase() === 'ollama';
+  const name = providerName();
+  return name === 'ollama' || name === 'demo';
 }
 
 const aiService = {
-  provider: 'ollama',
+  get provider() {
+    return providerName();
+  },
   isConfigured,
-  getConfig: ollama.getConfig,
-  generate: (opts) => ollama.generate(opts),
-  generateWithFallback: (opts) => ollama.generateWithFallback(opts),
-  structuredOutput: (opts) => ollama.structuredOutput(opts),
-  embeddings: (opts) => ollama.embeddings(opts),
-  healthCheck: () => ollama.healthCheck(),
-  warmupModels: () => ollama.warmupModels(),
+  isSimulated,
+  getConfig: () => active().getConfig(),
+  generate: (opts) => active().generate(opts),
+  generateWithFallback: (opts) => active().generateWithFallback(opts),
+  structuredOutput: (opts) => active().structuredOutput(opts),
+  embeddings: (opts) => active().embeddings(opts),
+  healthCheck: () => active().healthCheck(),
+  warmupModels: () => active().warmupModels(),
+  publicHealth: (health) => active().publicHealth(health),
 };
 
 module.exports = aiService;

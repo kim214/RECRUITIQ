@@ -82,7 +82,9 @@ export default function Rankings() {
       </div>
       {aiStatus && (
         <div className={`mb-4 rounded-xl px-4 py-3 text-sm ${aiStatus.available ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-          {aiStatus.available
+          {aiStatus.available && aiStatus.mode === 'simulated'
+            ? 'Simulated AI mode: documents are analysed with coded extraction rules and the full scoring pipeline (no model server needed).'
+            : aiStatus.available
             ? `GCP VM connected — chat ${aiStatus.model || 'Ollama'} · embeddings ${aiStatus.embeddings?.available ? aiStatus.embeddings.model : 'off'} · OCR ${aiStatus.ocr?.available ? 'on' : 'waiting'}`
             : `AI server not reachable${aiStatus.error ? `: ${aiStatus.error}` : '. Check that the GCP VM is running.'}`}
         </div>

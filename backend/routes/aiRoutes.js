@@ -61,7 +61,7 @@ router.get('/status', requireRole('employer', 'admin'), async (_req, res) => {
     res.json({
       ...status,
       llm: status.llm,
-      mode: 'ollama-only',
+      mode: status.mode,
     });
   } catch (err) {
     res.status(500).json({ message: httpErrorMessage(err) });

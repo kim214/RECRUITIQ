@@ -78,7 +78,7 @@ async function probeOcr(baseUrl, cfg) {
 
 async function checkOcrHealth() {
   const cfg = getOcrConfig();
-  if (!cfg.baseUrl) {
+  if (!cfg.baseUrl || String(process.env.OCR_ENABLED || '').trim() === '0') {
     return { configured: false, available: false };
   }
   const now = Date.now();

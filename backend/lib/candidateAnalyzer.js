@@ -58,15 +58,18 @@ function skillMentioned(requiredSkill, text) {
 
   if (new RegExp(`\\b${escapeRegex(norm)}\\b`, 'i').test(text)) return 'matched';
 
-  if (text.includes(norm)) return 'matched';
+  // Loose substring checks only for longer terms: "lan" must not match "languages", "sql" not "nosql".
+  if (norm.length > 4 && text.includes(norm)) return 'matched';
 
   const tokens = tokenizeSkill(requiredSkill);
-  const hits = tokens.filter((t) => t.length > 2 && (new RegExp(`\\b${escapeRegex(t)}\\b`, 'i').test(text) || text.includes(t)));
+  const hits = tokens.filter((t) => t.length > 2 && (new RegExp(`\\b${escapeRegex(t)}\\b`, 'i').test(text) || (t.length > 4 && text.includes(t))));
   if (hits.length === tokens.length && tokens.length) return 'matched';
   if (hits.length > 0) return 'partial';
 
   for (const [alias, canonical] of Object.entries(SKILL_ALIASES)) {
-    if (canonical === norm || norm.includes(canonical) || alias === norm) {
+    // Only expand aliases for the skill itself (e.g. "JS" ↔ "JavaScript"). A longer requirement that merely
+    // contains a canonical term ("Bachelor's in Information Technology") must not match on its alias ("ICT").
+    if (canonical === norm || alias === norm) {
       if (new RegExp(`\\b${escapeRegex(alias)}\\b`, 'i').test(text) || text.includes(canonical)) return 'matched';
     }
   }
@@ -500,4 +503,6 @@ module.exports = {
   scoreSkills,
   skillMentioned,
   normalizeSkill,
+  parseEducationLevel,
+  parseRequiredEducationLevel,
 };

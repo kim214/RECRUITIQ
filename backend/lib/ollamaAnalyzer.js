@@ -90,7 +90,7 @@ function normalizeAnalysis(parsed, job, docMeta, model) {
     recommendation: ['strong_yes', 'yes', 'maybe', 'no'].includes(parsed.recommendation)
       ? parsed.recommendation
       : 'maybe',
-    model_version: `ollama:${model}`,
+    model_version: `${aiService.isSimulated() ? 'demo' : 'ollama'}:${model}`,
     data_quality: docMeta?.parsedCount ? 'good' : profileQuality(docMeta),
     documents_reviewed: docMeta?.parsedLabels || [],
     documents_failed: docMeta?.failedLabels || [],
